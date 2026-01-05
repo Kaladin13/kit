@@ -7,21 +7,15 @@
  */
 
 import { invokeCustomMethod, retrieveLaunchParams } from '@tma.js/sdk-react';
-import type { TelegramLaunchContext, TelegramUserPreview } from '@ton/demo-core';
+import type {
+    TelegramLaunchContext,
+    TelegramSignPayloadParams,
+    TelegramSignPayloadResult,
+    TelegramUserPreview,
+} from '@ton/demo-core';
 
-export type SignPayloadParams = {
-    initData: string;
-    initDataSignFields: Record<string, unknown>;
-    payload: string;
-    signSha256?: boolean;
-    isPayloadBinary?: boolean;
-    timeoutMs?: number;
-};
-
-export type SignPayloadResult = {
-    raw: string;
-    parsed: Record<string, unknown>;
-};
+export type SignPayloadParams = TelegramSignPayloadParams;
+export type SignPayloadResult = TelegramSignPayloadResult;
 
 function parseQueryString(raw: string): Record<string, unknown> {
     const params = new URLSearchParams(raw);
@@ -43,6 +37,26 @@ export function isInsideTma(): boolean {
         return Boolean(params.tgWebAppPlatform) && !isMock;
     } catch {
         return false;
+    }
+}
+
+export function getInitData(): string | null {
+    try {
+        const params = retrieveLaunchParams();
+        const data: unknown = (params as unknown as { tgWebAppData?: unknown }).tgWebAppData;
+        if (typeof data === 'string') return data;
+
+        if (data && typeof data === 'object') {
+            const toString = (data as { toString?: unknown }).toString;
+            if (typeof toString === 'function') {
+                const raw = String(toString.call(data));
+                return raw || null;
+            }
+        }
+
+        return null;
+    } catch {
+        return null;
     }
 }
 

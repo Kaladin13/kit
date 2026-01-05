@@ -51,6 +51,8 @@ export type {
     TelegramEnv,
     TelegramLaunchContext,
     TelegramUserPreview,
+    TelegramSignPayloadParams,
+    TelegramSignPayloadResult,
     PreviewTransaction,
     DisconnectNotification,
     QueuedRequest,

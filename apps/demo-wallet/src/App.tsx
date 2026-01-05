@@ -11,7 +11,7 @@ import type { WalletKitConfig } from '@ton/demo-core';
 
 import { AppRouter } from './components';
 
-import { getLaunchContext, isInsideTma } from '@/lib/telegram';
+import { getInitData, getLaunchContext, isInsideTma, signPayload } from '@/lib/telegram';
 
 import { Toaster } from '@/components/ui/sonner';
 import {
@@ -47,6 +47,8 @@ const walletKitConfig: WalletKitConfig = {
     telegram: {
         isInsideTma,
         getLaunchContext,
+        getInitData,
+        signPayload,
     },
 };
 

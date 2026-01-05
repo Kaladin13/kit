@@ -47,12 +47,32 @@ export type TelegramLaunchContext = {
     chatInstance?: string;
 };
 
+export type TelegramSignPayloadParams = {
+    initData: string;
+    initDataSignFields: Record<string, unknown>;
+    payload: string;
+    signSha256?: boolean;
+    isPayloadBinary?: boolean;
+    timeoutMs?: number;
+};
+
+export type TelegramSignPayloadResult = {
+    raw: string;
+    parsed: Record<string, unknown>;
+};
+
 export type TelegramEnv = {
     /** Returns true when the app is running inside Telegram Mini App runtime. */
     isInsideTma: () => boolean;
 
     /** Returns a small, serializable subset of TMA launch params needed by demo-core. */
     getLaunchContext: () => TelegramLaunchContext | null;
+
+    /** Returns initData as querystring (web only). */
+    getInitData?: () => string | null;
+
+    /** Signs payload via Telegram (web only). */
+    signPayload?: (params: TelegramSignPayloadParams) => Promise<TelegramSignPayloadResult>;
 };
 
 export interface AuthState {

@@ -184,13 +184,24 @@ export const SetupWallet: React.FC = () => {
                                             <div className="text-xs text-gray-700">
                                                 <div className="flex items-center justify-between">
                                                     <span className="font-medium text-gray-700">User</span>
-                                                    <span className="text-gray-900">
-                                                        {telegramContext.user.username
-                                                            ? `@${telegramContext.user.username}`
-                                                            : `${telegramContext.user.firstName || ''} ${
-                                                                  telegramContext.user.lastName || ''
-                                                              }`.trim() || `id:${telegramContext.user.id}`}
-                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                        {telegramContext.user.photoUrl ? (
+                                                            <img
+                                                                src={telegramContext.user.photoUrl}
+                                                                alt="Telegram profile"
+                                                                className="w-6 h-6 rounded-full object-cover border border-gray-200"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-6 h-6 rounded-full bg-gray-200 border border-gray-200" />
+                                                        )}
+                                                        <span className="text-gray-900">
+                                                            {telegramContext.user.username
+                                                                ? `@${telegramContext.user.username}`
+                                                                : `${telegramContext.user.firstName || ''} ${
+                                                                      telegramContext.user.lastName || ''
+                                                                  }`.trim() || `id:${telegramContext.user.id}`}
+                                                        </span>
+                                                    </div>
                                                 </div>
                                                 <div className="flex items-center justify-between mt-1">
                                                     <span className="font-medium text-gray-700">User ID</span>

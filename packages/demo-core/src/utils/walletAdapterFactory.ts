@@ -177,6 +177,7 @@ export async function createWalletAdapter(params: CreateWalletAdapterParams): Pr
                 client: walletKit.getApiClient(chainNetwork),
                 network: chainNetwork,
                 context,
+                telegramEnv,
             });
         }
         default:
