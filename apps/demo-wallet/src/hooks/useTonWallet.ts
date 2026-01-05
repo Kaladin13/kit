@@ -27,6 +27,7 @@ interface UseTonWalletReturn {
     initializeWallet: () => Promise<void>;
     createNewWallet: () => Promise<string[]>;
     createLedgerWallet: (network?: 'mainnet' | 'testnet') => Promise<void>;
+    createTelegramWallet: (network?: 'mainnet' | 'testnet') => Promise<void>;
     importWallet: (mnemonic: string[], version?: 'v5r1' | 'v4r2', network?: 'mainnet' | 'testnet') => Promise<void>;
 }
 
@@ -98,6 +99,22 @@ export const useTonWallet = (): UseTonWalletReturn => {
         [tonKit, walletStore],
     );
 
+    const createTelegramWallet = useCallback(
+        async (network?: 'mainnet' | 'testnet'): Promise<void> => {
+            if (!tonKit) throw new Error('TON Kit not initialized');
+
+            try {
+                setError(null);
+                await walletStore.createTelegramWallet(undefined, network);
+            } catch (err) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to create Telegram wallet';
+                setError(errorMessage);
+                throw new Error(errorMessage);
+            }
+        },
+        [tonKit, walletStore],
+    );
+
     const importWallet = useCallback(
         async (mnemonic: string[], version?: 'v5r1' | 'v4r2', network?: 'mainnet' | 'testnet'): Promise<void> => {
             if (!tonKit) throw new Error('TON Kit not initialized');
@@ -137,6 +154,7 @@ export const useTonWallet = (): UseTonWalletReturn => {
         initializeWallet,
         createNewWallet,
         createLedgerWallet,
+        createTelegramWallet,
         importWallet,
     };
 };

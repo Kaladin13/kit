@@ -21,14 +21,39 @@ export interface SavedWallet {
     publicKey: string;
     encryptedMnemonic?: string;
     ledgerConfig?: LedgerConfig;
-    walletType: 'mnemonic' | 'signer' | 'ledger';
-    walletInterfaceType: 'signer' | 'mnemonic' | 'ledger';
+    telegramContext?: TelegramLaunchContext;
+    walletType: 'mnemonic' | 'signer' | 'ledger' | 'telegram';
+    walletInterfaceType: 'signer' | 'mnemonic' | 'ledger' | 'telegram';
     version?: 'v5r1' | 'v4r2';
     network: 'mainnet' | 'testnet';
     createdAt: number;
     /** WalletKit wallet ID */
     kitWalletId?: string;
 }
+
+export type TelegramUserPreview = {
+    id: number;
+    username?: string;
+    firstName?: string;
+    lastName?: string;
+    photoUrl?: string;
+};
+
+export type TelegramLaunchContext = {
+    /** Telegram user derived from TMA launch params (if available). */
+    user?: TelegramUserPreview;
+
+    /** A stable string identifying chat instance (if available). */
+    chatInstance?: string;
+};
+
+export type TelegramEnv = {
+    /** Returns true when the app is running inside Telegram Mini App runtime. */
+    isInsideTma: () => boolean;
+
+    /** Returns a small, serializable subset of TMA launch params needed by demo-core. */
+    getLaunchContext: () => TelegramLaunchContext | null;
+};
 
 export interface AuthState {
     auth: {
@@ -38,7 +63,7 @@ export interface AuthState {
         isUnlocked?: boolean;
         persistPassword?: boolean;
         holdToSign?: boolean;
-        useWalletInterfaceType?: 'signer' | 'mnemonic' | 'ledger';
+        useWalletInterfaceType?: 'signer' | 'mnemonic' | 'ledger' | 'telegram';
         ledgerAccountNumber?: number;
     };
 }
@@ -110,4 +135,7 @@ export interface WalletKitConfig {
     bridgeUrl?: string;
     tonApiKeyMainnet?: string;
     tonApiKeyTestnet?: string;
+
+    /** Optional Telegram Mini App integration (web only). */
+    telegram?: TelegramEnv;
 }

@@ -83,6 +83,7 @@ export const useWallet = () => {
             switchWallet: state.switchWallet,
             removeWallet: state.removeWallet,
             renameWallet: state.renameWallet,
+            createTelegramWallet: state.createTelegramWallet,
             createLedgerWallet: state.createLedgerWallet,
         })),
     );

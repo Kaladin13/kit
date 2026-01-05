@@ -114,7 +114,7 @@ export const createAuthSlice: AuthSliceCreator = (set: SetState, get) => ({
         });
     },
 
-    setUseWalletInterfaceType: (interfaceType: 'signer' | 'mnemonic' | 'ledger') => {
+    setUseWalletInterfaceType: (interfaceType: 'signer' | 'mnemonic' | 'ledger' | 'telegram') => {
         set((state) => {
             state.auth.useWalletInterfaceType = interfaceType;
         });

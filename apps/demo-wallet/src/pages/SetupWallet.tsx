@@ -11,19 +11,23 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth, useWallet } from '@ton/demo-core';
 
 import { Layout, Button, ImportWallet, CreateWallet, LedgerSetup } from '../components';
+import { NetworkSelector } from '../components/NetworkSelector';
 import { useTonWallet } from '../hooks';
 
-type SetupTab = 'create' | 'import' | 'ledger';
+import { getLaunchContext, isInsideTma } from '@/lib/telegram';
+
+type SetupTab = 'create' | 'import' | 'ledger' | 'telegram';
 
 export const SetupWallet: React.FC = () => {
     const [activeTab, setActiveTab] = useState<SetupTab>('create');
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [telegramNetwork, setTelegramNetwork] = useState<'mainnet' | 'testnet'>('mainnet');
 
     const navigate = useNavigate();
     const { createLedgerWallet, importWallet } = useTonWallet();
     const { setUseWalletInterfaceType } = useAuth();
-    const { hasWallet } = useWallet();
+    const { hasWallet, createTelegramWallet } = useWallet();
 
     const handleCreateWallet = async (mnemonic: string[], network: 'mainnet' | 'testnet') => {
         setError('');
@@ -79,11 +83,30 @@ export const SetupWallet: React.FC = () => {
         }
     };
 
+    const handleCreateTelegramWallet = async () => {
+        setError('');
+        setIsLoading(true);
+
+        try {
+            setUseWalletInterfaceType('telegram');
+            await createTelegramWallet(undefined, telegramNetwork);
+            navigate('/wallet');
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Failed to create Telegram wallet');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const tabs: { id: SetupTab; label: string }[] = [
         { id: 'create', label: 'New' },
         { id: 'import', label: 'Import' },
         { id: 'ledger', label: 'Ledger' },
+        { id: 'telegram', label: 'Telegram' },
     ];
+
+    const telegramContext = getLaunchContext();
+    const insideTma = isInsideTma();
 
     const headerAction = hasWallet ? (
         <Button data-testid="go-to-dashboard" onClick={() => navigate('/wallet')} size="sm" variant="secondary">
@@ -137,6 +160,99 @@ export const SetupWallet: React.FC = () => {
                             isLoading={isLoading}
                             error={error}
                         />
+                    )}
+
+                    {activeTab === 'telegram' && (
+                        <div className="space-y-4">
+                            <div className="text-center">
+                                <h2 className="text-xl font-bold text-gray-900">Telegram Wallet</h2>
+                                <p className="mt-1 text-xs text-gray-600">
+                                    Create a wallet using Telegram Mini App context.
+                                </p>
+                            </div>
+
+                            <div className="bg-white rounded-lg shadow-md border border-gray-200 p-4">
+                                <div className="space-y-4">
+                                    <div className="space-y-2 bg-gray-50 rounded-lg p-3">
+                                        <NetworkSelector
+                                            value={telegramNetwork}
+                                            onChange={setTelegramNetwork}
+                                            compact
+                                        />
+
+                                        {insideTma && telegramContext?.user ? (
+                                            <div className="text-xs text-gray-700">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="font-medium text-gray-700">User</span>
+                                                    <span className="text-gray-900">
+                                                        {telegramContext.user.username
+                                                            ? `@${telegramContext.user.username}`
+                                                            : `${telegramContext.user.firstName || ''} ${
+                                                                  telegramContext.user.lastName || ''
+                                                              }`.trim() || `id:${telegramContext.user.id}`}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between mt-1">
+                                                    <span className="font-medium text-gray-700">User ID</span>
+                                                    <span className="text-gray-900">{telegramContext.user.id}</span>
+                                                </div>
+                                                {telegramContext.chatInstance && (
+                                                    <div className="flex items-center justify-between mt-1">
+                                                        <span className="font-medium text-gray-700">Chat Instance</span>
+                                                        <span className="text-gray-900 font-mono">
+                                                            {telegramContext.chatInstance}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : insideTma ? (
+                                            <div className="text-xs text-gray-700">
+                                                <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                                                    <h3 className="text-xs font-medium text-yellow-800 mb-1">
+                                                        Telegram context missing
+                                                    </h3>
+                                                    <p className="text-xs text-yellow-700">
+                                                        Connected to Telegram Mini App, but user data is not available in launch params.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <div className="text-xs text-gray-700">
+                                                <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
+                                                    <h3 className="text-xs font-medium text-yellow-800 mb-1">
+                                                        Open in TMA
+                                                    </h3>
+                                                    <p className="text-xs text-yellow-700">
+                                                        This wallet type requires running inside a Telegram Mini App.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex space-x-3">
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() => navigate('/')}
+                                            className="flex-1"
+                                            disabled={isLoading}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            onClick={handleCreateTelegramWallet}
+                                            isLoading={isLoading}
+                                            className="flex-1"
+                                            disabled={!insideTma}
+                                        >
+                                            Continue
+                                        </Button>
+                                    </div>
+
+                                    {error && <div className="text-red-600 text-xs text-center">{error}</div>}
+                                </div>
+                            </div>
+                        </div>
                     )}
                 </div>
             </div>

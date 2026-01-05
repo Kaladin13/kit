@@ -11,6 +11,8 @@ import type { WalletKitConfig } from '@ton/demo-core';
 
 import { AppRouter } from './components';
 
+import { getLaunchContext, isInsideTma } from '@/lib/telegram';
+
 import { Toaster } from '@/components/ui/sonner';
 import {
     DISABLE_HTTP_BRIDGE,
@@ -42,6 +44,10 @@ const walletKitConfig: WalletKitConfig = {
     bridgeUrl: ENV_BRIDGE_URL,
     tonApiKeyMainnet: ENV_TON_API_KEY_MAINNET,
     tonApiKeyTestnet: ENV_TON_API_KEY_TESTNET,
+    telegram: {
+        isInsideTma,
+        getLaunchContext,
+    },
 };
 
 function App() {

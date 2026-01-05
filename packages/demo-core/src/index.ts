@@ -48,6 +48,9 @@ export type {
 export type {
     SavedWallet,
     AuthState,
+    TelegramEnv,
+    TelegramLaunchContext,
+    TelegramUserPreview,
     PreviewTransaction,
     DisconnectNotification,
     QueuedRequest,

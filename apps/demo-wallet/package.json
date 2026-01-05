@@ -26,6 +26,8 @@
     "@ledgerhq/hw-transport-webhid": "^6.30.9",
     "@ledgerhq/hw-transport-webusb": "^6.29.13",
     "@tailwindcss/vite": "^4.1.17",
+    "@telegram-apps/telegram-ui": "^2.1.13",
+    "@tma.js/sdk-react": "^3.0.14",
     "@ton/core": "^0.62.0",
     "@ton/crypto": "^3.3.0",
     "@ton/demo-core": "workspace:*",

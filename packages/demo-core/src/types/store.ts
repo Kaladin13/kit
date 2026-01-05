@@ -37,7 +37,7 @@ export interface AuthSlice extends AuthState {
     reset: () => void;
     setPersistPassword: (persist: boolean) => void;
     setHoldToSign: (enabled: boolean) => void;
-    setUseWalletInterfaceType: (interfaceType: 'signer' | 'mnemonic' | 'ledger') => void;
+    setUseWalletInterfaceType: (interfaceType: 'signer' | 'mnemonic' | 'ledger' | 'telegram') => void;
     setLedgerAccountNumber: (accountNumber: number) => void;
 }
 
@@ -82,6 +82,7 @@ export interface WalletManagementSlice {
         version?: 'v5r1' | 'v4r2',
         network?: 'mainnet' | 'testnet',
     ) => Promise<string>;
+    createTelegramWallet: (name?: string, network?: 'mainnet' | 'testnet') => Promise<string>;
     createLedgerWallet: (name?: string, network?: 'mainnet' | 'testnet') => Promise<string>;
     switchWallet: (walletId: string) => Promise<void>;
     removeWallet: (walletId: string) => void;

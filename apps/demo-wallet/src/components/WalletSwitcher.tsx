@@ -19,7 +19,7 @@ interface WalletSwitcherProps {
     onSwitchWallet: (walletId: string) => void;
     onRemoveWallet: (walletId: string) => void;
     onRenameWallet: (walletId: string, newName: string) => void;
-    onUpdateWalletType?: (walletId: string, newType: 'signer' | 'mnemonic' | 'ledger') => void;
+    onUpdateWalletType?: (walletId: string, newType: 'signer' | 'mnemonic' | 'ledger' | 'telegram') => void;
 }
 
 export const WalletSwitcher: React.FC<WalletSwitcherProps> = ({
@@ -77,6 +77,7 @@ export const WalletSwitcher: React.FC<WalletSwitcherProps> = ({
             mnemonic: 'Mnemonic',
             signer: 'Signer',
             ledger: 'Ledger Hardware',
+            telegram: 'Telegram',
         };
         return typeMap[type] || type;
     };

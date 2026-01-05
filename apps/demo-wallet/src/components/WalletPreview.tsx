@@ -93,6 +93,7 @@ export const WalletPreview: React.FC<WalletPreviewProps> = ({
             mnemonic: 'Mnemonic',
             signer: 'Signer',
             ledger: 'Ledger',
+            telegram: 'Telegram',
         };
         return typeMap[type] || type;
     };

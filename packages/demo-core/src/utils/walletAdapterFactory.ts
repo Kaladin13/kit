@@ -20,19 +20,31 @@ import type { ITonWalletKit, ToncenterTransaction } from '@ton/walletkit';
 import { createWalletInitConfigLedger, createLedgerPath, createWalletV4R2Ledger } from '@ton/v4ledger-adapter';
 import TransportWebHID from '@ledgerhq/hw-transport-webhid';
 
-import type { LedgerConfig, PreviewTransaction, SavedWallet } from '../types/wallet';
+import type {
+    LedgerConfig,
+    PreviewTransaction,
+    SavedWallet,
+    TelegramEnv,
+    TelegramLaunchContext,
+} from '../types/wallet';
 import { createComponentLogger } from './logger';
+import { TelegramWalletAdapter } from './TelegramWalletAdapter';
 
 const log = createComponentLogger('WalletAdapterFactory');
 
 export interface CreateWalletAdapterParams {
     mnemonic?: string[];
-    useWalletInterfaceType: 'signer' | 'mnemonic' | 'ledger';
+    useWalletInterfaceType: 'signer' | 'mnemonic' | 'ledger' | 'telegram';
     ledgerAccountNumber?: number;
     storedLedgerConfig?: LedgerConfig;
     network: 'mainnet' | 'testnet';
     walletKit: ITonWalletKit;
     version: 'v5r1' | 'v4r2';
+
+    /** Optional Telegram Mini App environment injected from the web app. */
+    telegramEnv?: TelegramEnv;
+    /** Optional persisted context for restoring Telegram wallets. */
+    telegramContext?: TelegramLaunchContext;
 }
 
 /**
@@ -47,6 +59,8 @@ export async function createWalletAdapter(params: CreateWalletAdapterParams): Pr
         network,
         walletKit,
         version = 'v5r1',
+        telegramEnv,
+        telegramContext,
     } = params;
 
     while (!walletKit.isReady()) {
@@ -152,6 +166,19 @@ export async function createWalletAdapter(params: CreateWalletAdapterParams): Pr
                 throw new Error('Failed to connect to Ledger device');
             }
         }
+        case 'telegram': {
+            const context = telegramContext ?? telegramEnv?.getLaunchContext() ?? undefined;
+            if (!context && telegramEnv && telegramEnv.isInsideTma && telegramEnv.isInsideTma()) {
+                // Inside TMA but no parsable context - still allow adapter creation for now.
+                log.warn('Telegram wallet: inside TMA but launch context is missing');
+            }
+
+            return new TelegramWalletAdapter({
+                client: walletKit.getApiClient(chainNetwork),
+                network: chainNetwork,
+                context,
+            });
+        }
         default:
             throw new Error(`Invalid wallet interface type: ${useWalletInterfaceType}`);
     }
@@ -210,8 +237,11 @@ export function generateWalletId(): string {
 /**
  * Generates a default wallet name based on existing wallets
  */
-export function generateWalletName(existingWallets: SavedWallet[], type: 'mnemonic' | 'signer' | 'ledger'): string {
-    const prefix = type === 'ledger' ? 'Ledger' : 'Wallet';
+export function generateWalletName(
+    existingWallets: SavedWallet[],
+    type: 'mnemonic' | 'signer' | 'ledger' | 'telegram',
+): string {
+    const prefix = type === 'ledger' ? 'Ledger' : type === 'telegram' ? 'Telegram' : 'Wallet';
     let counter = existingWallets.filter((w) => w.name.startsWith(prefix)).length + 1;
     let name = `${prefix} ${counter}`;
 
