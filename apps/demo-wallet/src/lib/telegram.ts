@@ -51,12 +51,7 @@ function parseTelegramUserPreview(raw: unknown): TelegramUserPreview | undefined
 
     const obj = raw as Record<string, unknown>;
     const id = obj.id;
-    const parsedId =
-        typeof id === 'number'
-            ? id
-            : typeof id === 'string'
-              ? Number.parseInt(id, 10)
-              : Number.NaN;
+    const parsedId = typeof id === 'number' ? id : typeof id === 'string' ? Number.parseInt(id, 10) : Number.NaN;
     if (!Number.isFinite(parsedId)) return undefined;
 
     const username = typeof obj.username === 'string' ? obj.username : undefined;
@@ -109,9 +104,10 @@ export function getLaunchContext(): TelegramLaunchContext | null {
         }
 
         // Legacy: raw initData query string
-        const raw = typeof (params as unknown as { tgWebAppData?: unknown }).tgWebAppData === 'string'
-            ? ((params as unknown as { tgWebAppData: string }).tgWebAppData as string)
-            : '';
+        const raw =
+            typeof (params as unknown as { tgWebAppData?: unknown }).tgWebAppData === 'string'
+                ? ((params as unknown as { tgWebAppData: string }).tgWebAppData as string)
+                : '';
         if (!raw) return null;
 
         const initData = new URLSearchParams(raw);

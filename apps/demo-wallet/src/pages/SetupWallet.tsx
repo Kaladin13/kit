@@ -212,7 +212,8 @@ export const SetupWallet: React.FC = () => {
                                                         Telegram context missing
                                                     </h3>
                                                     <p className="text-xs text-yellow-700">
-                                                        Connected to Telegram Mini App, but user data is not available in launch params.
+                                                        Connected to Telegram Mini App, but user data is not available
+                                                        in launch params.
                                                     </p>
                                                 </div>
                                             </div>
