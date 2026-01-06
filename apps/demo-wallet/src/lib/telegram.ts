@@ -6,7 +6,7 @@
  *
  */
 
-import { invokeCustomMethod, isTMA, retrieveLaunchParams } from '@tma.js/sdk-react';
+import { invokeCustomMethod, isTMA, retrieveLaunchParams, retrieveRawInitData } from '@tma.js/sdk-react';
 import type {
     TelegramLaunchContext,
     TelegramSignPayloadParams,
@@ -36,6 +36,14 @@ export async function isInsideTma() {
 
 export function getInitData(): string | null {
     try {
+        // Prefer the SDK helper which returns the *raw* initData querystring.
+        // This is what Telegram expects in `init_data` when calling custom methods.
+        const raw = retrieveRawInitData();
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+            if (trimmed && trimmed !== '[object Object]') return trimmed;
+        }
+
         const params = retrieveLaunchParams();
         const data: unknown = (params as unknown as { tgWebAppData?: unknown }).tgWebAppData;
         if (typeof data === 'string') return data;
@@ -44,7 +52,8 @@ export function getInitData(): string | null {
             const toString = (data as { toString?: unknown }).toString;
             if (typeof toString === 'function') {
                 const raw = String(toString.call(data));
-                return raw || null;
+                if (!raw || raw === '[object Object]') return null;
+                return raw;
             }
         }
 
@@ -157,6 +166,10 @@ export async function signPayload({
     isPayloadBinary = false,
     timeoutMs = 10000,
 }: SignPayloadParams): Promise<SignPayloadResult> {
+    if (typeof initData !== 'string' || !initData.trim() || initData === '[object Object]') {
+        throw new Error('Telegram initData must be a non-empty raw querystring');
+    }
+
     const params: Record<string, unknown> = {
         init_data: initData,
         init_data_sign_fields: initDataSignFields,

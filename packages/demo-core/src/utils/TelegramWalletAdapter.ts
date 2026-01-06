@@ -7,7 +7,7 @@
  */
 
 import type { StateInit } from '@ton/core';
-import { beginCell, storeMessage, storeStateInit } from '@ton/core';
+import { Address, beginCell, Cell, internal, loadStateInit, SendMode, storeMessage, storeStateInit } from '@ton/core';
 import { external } from '@ton/core';
 import type {
     ApiClient,
@@ -20,12 +20,22 @@ import type {
     WalletAdapter,
     WalletId,
 } from '@ton/walletkit';
-import { createWalletId, formatWalletAddress, Network } from '@ton/walletkit';
+import {
+    CallForSuccess,
+    createWalletId,
+    ERROR_CODES,
+    FakeSignature,
+    formatWalletAddress,
+    HexToUint8Array,
+    Network,
+    WalletKitError,
+} from '@ton/walletkit';
 import { Dictionary } from '@ton/core';
 
 import type { TelegramEnv, TelegramLaunchContext } from '../types/wallet';
 import { TelegramWallet } from '../contract/TgWallet';
 import { TgWalletCodeCell } from '../contract/TgWallet.source';
+import { ActionSendMsg, packActionsList } from '../contract/actions';
 
 export type TelegramWalletAdapterConfig = {
     client: ApiClient;
@@ -52,6 +62,7 @@ export class TelegramWalletAdapter implements WalletAdapter {
     private network: Network;
     private context?: TelegramLaunchContext;
     private telegramEnv?: TelegramEnv;
+    private tgUserId: bigint;
 
     readonly walletContract: TelegramWallet;
 
@@ -69,6 +80,8 @@ export class TelegramWalletAdapter implements WalletAdapter {
         if (typeof tgUserId !== 'number') {
             throw new Error('Telegram wallet requires Telegram user id');
         }
+
+        this.tgUserId = BigInt(tgUserId);
 
         this.walletContract = TelegramWallet.createFromConfig(
             {
@@ -107,12 +120,20 @@ export class TelegramWalletAdapter implements WalletAdapter {
         return this.client;
     }
 
-    getAddress(_options?: { testnet?: boolean }): UserFriendlyAddress {
-        return this.address;
+    getAddress(options?: { testnet?: boolean }): UserFriendlyAddress {
+        return formatWalletAddress(this.walletContract.address, options?.testnet);
     }
 
     getWalletId(): WalletId {
         return createWalletId(this.getNetwork(), this.getAddress());
+    }
+
+    /**
+     * Get current sequence number
+     */
+    async getSeqno(): Promise<number> {
+        return await this.walletContract.seqno;
+        // return 0;
     }
 
     async getStateInit(): Promise<Base64String> {
@@ -132,10 +153,72 @@ export class TelegramWalletAdapter implements WalletAdapter {
     ): Promise<Base64String> {
         // TODO: implement proper message body creation for Telegram wallet contract.
         // This placeholder returns a valid external message BOC with empty body.
+        // const ext = external({
+        //     to: this.walletContract.address,
+        //     init: this.walletContract.init,
+        //     body: beginCell().endCell(),
+        // });
+        // return beginCell().store(storeMessage(ext)).endCell().toBoc().toString('base64');
+
+        const actions = packActionsList(
+            _input.messages.map((m) => {
+                let bounce = true;
+                const parsedAddress = Address.parseFriendly(m.address);
+                if (parsedAddress.isBounceable === false) {
+                    bounce = false;
+                }
+
+                const msg = internal({
+                    to: m.address,
+                    value: BigInt(m.amount),
+                    bounce: bounce,
+                    extracurrency: m.extraCurrency
+                        ? Object.fromEntries(Object.entries(m.extraCurrency).map(([k, v]) => [Number(k), BigInt(v)]))
+                        : undefined,
+                });
+
+                if (m.payload) {
+                    try {
+                        msg.body = Cell.fromBase64(m.payload);
+                    } catch (error) {
+                        throw WalletKitError.fromError(
+                            ERROR_CODES.CONTRACT_VALIDATION_FAILED,
+                            'Failed to parse transaction payload',
+                            error,
+                        );
+                    }
+                }
+
+                if (m.stateInit) {
+                    try {
+                        msg.init = loadStateInit(Cell.fromBase64(m.stateInit).asSlice());
+                    } catch (error) {
+                        throw WalletKitError.fromError(
+                            ERROR_CODES.CONTRACT_VALIDATION_FAILED,
+                            'Failed to parse state init',
+                            error,
+                        );
+                    }
+                }
+                return new ActionSendMsg(SendMode.PAY_GAS_SEPARATELY + SendMode.IGNORE_ERRORS, msg);
+            }),
+        );
+
+        let seqno = 0;
+        try {
+            seqno = await CallForSuccess(async () => this.getSeqno(), 5, 1000);
+        } catch (_) {
+            //
+        }
+
+        const tgUserId = this.tgUserId;
+
+        const bodyTg = await this.createBodyTelegramMessage(seqno, tgUserId, actions);
+
         const ext = external({
             to: this.walletContract.address,
             init: this.walletContract.init,
-            body: beginCell().endCell(),
+            body: bodyTg,
         });
         return beginCell().store(storeMessage(ext)).endCell().toBoc().toString('base64');
     }
@@ -146,28 +229,28 @@ export class TelegramWalletAdapter implements WalletAdapter {
             fakeSignature: boolean;
         },
     ): Promise<Hex> {
-        // This is where Telegram signing should be integrated.
-        // The adapter must NOT import @tma.js/* directly (demo-core is shared).
-        // Instead, demo-wallet injects an implementation via WalletKitConfig.telegram.signPayload.
-        const env = this.telegramEnv;
-        if (!env?.signPayload || !env.getInitData) {
-            throw new Error('Telegram signing environment is not configured');
-        }
+        // // This is where Telegram signing should be integrated.
+        // // The adapter must NOT import @tma.js/* directly (demo-core is shared).
+        // // Instead, demo-wallet injects an implementation via WalletKitConfig.telegram.signPayload.
+        // const env = this.telegramEnv;
+        // if (!env?.signPayload || !env.getInitData) {
+        //     throw new Error('Telegram signing environment is not configured');
+        // }
 
-        const initData = env.getInitData();
-        if (!initData) {
-            throw new Error('Telegram initData is missing');
-        }
+        // const initData = env.getInitData();
+        // if (!initData) {
+        //     throw new Error('Telegram initData is missing');
+        // }
 
-        // TODO: build the correct payload to sign (likely a base64 of bytes).
-        // For now this shows how to call into the injected web implementation.
-        await env.signPayload({
-            initData,
-            initDataSignFields: { user: { id: true } },
-            payload: _input.hash,
-            signSha256: false,
-            isPayloadBinary: false,
-        });
+        // // TODO: build the correct payload to sign (likely a base64 of bytes).
+        // // For now this shows how to call into the injected web implementation.
+        // await env.signPayload({
+        //     initData,
+        //     initDataSignFields: { user: { id: true } },
+        //     payload: _input.hash,
+        //     signSha256: false,
+        //     isPayloadBinary: false,
+        // });
 
         throw new Error('Telegram wallet signData is not implemented yet');
     }
@@ -179,5 +262,76 @@ export class TelegramWalletAdapter implements WalletAdapter {
         },
     ): Promise<Hex> {
         throw new Error('Telegram wallet tonProof is not implemented yet');
+    }
+
+    async createBodyTelegramMessage(seqno: number, tgUserId: bigint, actionsList: Cell) {
+        const Opcodes = {
+            auth_signed: 0x7369676e,
+        };
+
+        const payloadForTma = beginCell().storeUint(seqno, 32).storeSlice(actionsList.asSlice());
+        const payloadHash = payloadForTma.asCell().hash().toString('base64');
+        console.log('signing ', payloadHash);
+
+        const env = this.telegramEnv;
+        if (!env?.signPayload || !env.getInitData) {
+            throw new Error('Telegram signing environment is not configured');
+        }
+
+        const initData = env.getInitData();
+        if (!initData) {
+            throw new Error('Telegram initData is missing');
+        }
+        console.log('x2 ');
+
+        // TODO: build the correct payload to sign (likely a base64 of bytes).
+        // For now this shows how to call into the injected web implementation.
+        const signedResult = await env.signPayload({
+            initData,
+            initDataSignFields: { user: { id: true } },
+            payload: payloadHash,
+            signSha256: false,
+            isPayloadBinary: true,
+        });
+        console.log('signed', signedResult.parsed);
+
+        /*
+        const resutFromTgJson: TgResponseInput = {
+  init_data: {
+    user: {
+      id: 964514710,
+    },
+  },
+  payload: "BES/4N7cUQVRMhQHOynjCPDdE2QlIvCtq58O5yROmJg=",
+  auth_date: "1767525365",
+  signature:
+    "xw6ZVgeXOtjZfdZujKib9b_Y9rlQS3b3QJbwqLHt27jx6dRevkVv3znLTBrwySS44A4PejyoVaSlb9WByjW9DA",
+  hash: "e47e81dcb4b66651681ece62f878ffb57ca0baa2c8f5b941675ba72a8544fe01",
+};
+        */
+
+        const authDate = signedResult.parsed.auth_date as string;
+        const tgSign = signedResult.parsed.signature as string;
+
+        const actualSignature = Buffer.from(tgSign, 'base64url');
+
+        const tgMessage = beginCell()
+            .storeInt(tgUserId, 128) // user id
+            .storeUint(parseInt(authDate), 32) // auth date
+            .storeBuffer(actualSignature) // 128 + 32 + 512
+            .storeSlice(payloadForTma.asSlice());
+
+        // const payload = beginCell()
+        //     .storeUint(Opcodes.auth_signed, 32)
+        //     .storeUint(tgUserId, 32)
+        //     .storeUint(expireAt, 32)
+        //     .storeUint(seqno, 32) // seqno
+        //     .storeSlice(actionsList.beginParse())
+        //     .endCell();
+
+        // const signingData = payload.hash();
+        // const signature = options.fakeSignature ? FakeSignature(signingData) : await this.sign(signingData);
+
+        return tgMessage.asCell();
     }
 }
