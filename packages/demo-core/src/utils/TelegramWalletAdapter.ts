@@ -19,6 +19,7 @@ import type {
     UserFriendlyAddress,
     WalletAdapter,
     WalletId,
+    Network,
 } from '@ton/walletkit';
 import {
     CallForSuccess,
@@ -27,7 +28,6 @@ import {
     FakeSignature,
     formatWalletAddress,
     HexToUint8Array,
-    Network,
     WalletKitError,
 } from '@ton/walletkit';
 import { Dictionary } from '@ton/core';
@@ -36,6 +36,21 @@ import type { TelegramEnv, TelegramLaunchContext } from '../types/wallet';
 import { TelegramWallet } from '../contract/TgWallet';
 import { TgWalletCodeCell } from '../contract/TgWallet.source';
 import { ActionSendMsg, packActionsList } from '../contract/actions';
+
+function decodeBase64UrlToBuffer(data: string): Buffer {
+    if (typeof data !== 'string' || !data) {
+        throw new Error('Invalid base64url: expected non-empty string');
+    }
+    if (typeof Buffer === 'undefined') {
+        throw new Error('Buffer is not available in this environment');
+    }
+
+    // Convert base64url to base64 and add padding.
+    const base64 = data.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = base64.length % 4;
+    const padded = padLen ? base64 + '='.repeat(4 - padLen) : base64;
+    return Buffer.from(padded, 'base64');
+}
 
 export type TelegramWalletAdapterConfig = {
     client: ApiClient;
@@ -67,7 +82,7 @@ export class TelegramWalletAdapter implements WalletAdapter {
     readonly walletContract: TelegramWallet;
 
     // WalletKit currently validates only very lightly; keep these values stable & valid.
-    private address: UserFriendlyAddress;
+    // private address: UserFriendlyAddress;
     private publicKey: Hex;
 
     constructor(config: TelegramWalletAdapterConfig) {
@@ -102,10 +117,10 @@ export class TelegramWalletAdapter implements WalletAdapter {
         // 32 bytes hex (64 chars) without 0x in demos, but WalletAdapter expects Hex (0x...).
         this.publicKey = `0x${'11'.repeat(28)}${suffix}` as Hex;
 
-        this.address = formatWalletAddress(
-            this.walletContract.address,
-            this.network.chainId === Network.testnet().chainId,
-        ) as UserFriendlyAddress;
+        // this.address = formatWalletAddress(
+        //     this.walletContract.address,
+        //     this.network.chainId === Network.testnet().chainId,
+        // ) as UserFriendlyAddress;
     }
 
     getPublicKey(): Hex {
@@ -271,7 +286,6 @@ export class TelegramWalletAdapter implements WalletAdapter {
 
         const payloadForTma = beginCell().storeUint(seqno, 32).storeSlice(actionsList.asSlice());
         const payloadHash = payloadForTma.asCell().hash().toString('base64');
-        console.log('signing ', payloadHash);
 
         const env = this.telegramEnv;
         if (!env?.signPayload || !env.getInitData) {
@@ -282,7 +296,6 @@ export class TelegramWalletAdapter implements WalletAdapter {
         if (!initData) {
             throw new Error('Telegram initData is missing');
         }
-        console.log('x2 ');
 
         // TODO: build the correct payload to sign (likely a base64 of bytes).
         // For now this shows how to call into the injected web implementation.
@@ -293,7 +306,6 @@ export class TelegramWalletAdapter implements WalletAdapter {
             signSha256: false,
             isPayloadBinary: true,
         });
-        console.log('signed', signedResult.parsed);
 
         /*
         const resutFromTgJson: TgResponseInput = {
@@ -313,9 +325,10 @@ export class TelegramWalletAdapter implements WalletAdapter {
         const authDate = signedResult.parsed.auth_date as string;
         const tgSign = signedResult.parsed.signature as string;
 
-        const actualSignature = Buffer.from(tgSign, 'base64url');
+        const actualSignature = decodeBase64UrlToBuffer(tgSign);
 
         const tgMessage = beginCell()
+            .storeUint(Opcodes.auth_signed, 32)
             .storeInt(tgUserId, 128) // user id
             .storeUint(parseInt(authDate), 32) // auth date
             .storeBuffer(actualSignature) // 128 + 32 + 512
