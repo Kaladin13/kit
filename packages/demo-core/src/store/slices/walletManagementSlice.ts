@@ -220,7 +220,8 @@ export const createWalletManagementSlice =
                 throw new Error('Telegram environment is not configured');
             }
 
-            if (!walletKitConfig.telegram.isInsideTma()) {
+            const insideTma = await walletKitConfig.telegram.isInsideTma();
+            if (!insideTma) {
                 throw new Error('Open in TMA');
             }
 
@@ -404,7 +405,29 @@ export const createWalletManagementSlice =
                 if (!wallet) {
                     const walletNetwork = savedWallet.network || 'testnet';
 
-                    if (savedWallet.walletType === 'ledger') {
+                    if (savedWallet.walletType === 'telegram') {
+                        if (!walletKitConfig?.telegram) {
+                            throw new Error('Telegram environment is not configured');
+                        }
+
+                        const insideTma = await walletKitConfig.telegram.isInsideTma();
+                        if (!insideTma) {
+                            throw new Error('Telegram wallet requires running inside Telegram Mini App');
+                        }
+
+                        const walletAdapter = await createWalletAdapter({
+                            useWalletInterfaceType: 'telegram',
+                            storedLedgerConfig: undefined,
+                            network: walletNetwork,
+                            walletKit: state.walletCore.walletKit,
+                            version: savedWallet.version || 'v5r1',
+                            telegramEnv: walletKitConfig.telegram,
+                            telegramContext:
+                                savedWallet.telegramContext ?? walletKitConfig.telegram.getLaunchContext() ?? undefined,
+                        });
+
+                        wallet = await state.walletCore.walletKit.addWallet(walletAdapter);
+                    } else if (savedWallet.walletType === 'ledger') {
                         const walletAdapter = await createWalletAdapter({
                             useWalletInterfaceType: 'ledger',
                             ledgerAccountNumber: savedWallet.ledgerConfig?.accountIndex,
@@ -414,7 +437,7 @@ export const createWalletManagementSlice =
                             version: savedWallet.version || 'v4r2',
                         });
 
-                        await state.walletCore.walletKit.addWallet(walletAdapter);
+                        wallet = await state.walletCore.walletKit.addWallet(walletAdapter);
                     } else if (savedWallet.encryptedMnemonic) {
                         const decryptedString = await SimpleEncryption.decrypt(
                             savedWallet.encryptedMnemonic,
@@ -432,8 +455,13 @@ export const createWalletManagementSlice =
                             version: savedWallet.version || 'v5r1',
                         });
 
-                        await state.walletCore.walletKit.addWallet(walletAdapter);
+                        wallet = await state.walletCore.walletKit.addWallet(walletAdapter);
                     }
+                }
+
+                // Fallback: some adapters may already have a deterministic walletId.
+                if (!wallet && savedWallet.kitWalletId) {
+                    wallet = state.walletCore.walletKit.getWallet(savedWallet.kitWalletId);
                 }
 
                 if (!wallet) {
@@ -451,12 +479,25 @@ export const createWalletManagementSlice =
                     state.walletManagement.events = [];
                 });
 
-                await get().loadEvents();
+                // Event loading should not block wallet switching.
+                // Ton API may return 5xx for new/unsupported contracts (e.g. Telegram wallet stub).
+                try {
+                    await get().loadEvents();
+                } catch (eventsError) {
+                    log.warn('Failed to load events after switching wallet:', eventsError);
+                }
 
                 log.info(`Switched to wallet ${walletId} successfully`);
             } catch (error) {
-                log.error('Error switching wallet:', error);
-                throw new Error('Failed to switch wallet');
+                log.error(
+                    `[switchWallet] Failed for walletId=${walletId} type=${savedWallet.walletType} kitWalletId=${
+                        savedWallet.kitWalletId ?? 'n/a'
+                    }:`,
+                    error,
+                );
+                throw new Error(
+                    `Failed to switch wallet${error instanceof Error && error.message ? `: ${error.message}` : ''}`,
+                );
             }
         },
 
@@ -543,7 +584,35 @@ export const createWalletManagementSlice =
 
                     const walletNetwork = savedWallet.network || 'testnet';
 
-                    if (savedWallet.walletType === 'ledger') {
+                    if (savedWallet.walletType === 'telegram') {
+                        if (!walletKitConfig?.telegram) {
+                            log.warn(
+                                `Skipping Telegram wallet ${savedWallet.id}: Telegram environment is not configured`,
+                            );
+                            continue;
+                        }
+
+                        const insideTma = await walletKitConfig.telegram.isInsideTma();
+                        if (!insideTma) {
+                            log.warn(
+                                `Skipping Telegram wallet ${savedWallet.id}: not running inside Telegram Mini App`,
+                            );
+                            continue;
+                        }
+
+                        const walletAdapter = await createWalletAdapter({
+                            useWalletInterfaceType: 'telegram',
+                            storedLedgerConfig: undefined,
+                            network: walletNetwork,
+                            walletKit: state.walletCore.walletKit,
+                            version: savedWallet.version || 'v5r1',
+                            telegramEnv: walletKitConfig.telegram,
+                            telegramContext:
+                                savedWallet.telegramContext ?? walletKitConfig.telegram.getLaunchContext() ?? undefined,
+                        });
+
+                        await state.walletCore.walletKit.addWallet(walletAdapter);
+                    } else if (savedWallet.walletType === 'ledger') {
                         const walletAdapter = await createWalletAdapter({
                             useWalletInterfaceType: 'ledger',
                             ledgerAccountNumber: savedWallet.ledgerConfig?.accountIndex,

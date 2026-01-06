@@ -63,7 +63,7 @@ export type TelegramSignPayloadResult = {
 
 export type TelegramEnv = {
     /** Returns true when the app is running inside Telegram Mini App runtime. */
-    isInsideTma: () => boolean;
+    isInsideTma: () => boolean | Promise<boolean>;
 
     /** Returns a small, serializable subset of TMA launch params needed by demo-core. */
     getLaunchContext: () => TelegramLaunchContext | null;

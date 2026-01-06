@@ -120,9 +120,7 @@ export class TelegramWalletAdapter implements WalletAdapter {
             throw new Error('Telegram wallet contract not properly initialized');
         }
 
-        const stateInit = beginCell()
-            .store(storeStateInit(this.walletContract.init as unknown as StateInit))
-            .endCell();
+        const stateInit = beginCell().store(storeStateInit(this.walletContract.init)).endCell();
         return stateInit.toBoc().toString('base64');
     }
 

@@ -6,7 +6,7 @@
  *
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth, useWallet } from '@ton/demo-core';
 
@@ -23,6 +23,7 @@ export const SetupWallet: React.FC = () => {
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [telegramNetwork, setTelegramNetwork] = useState<'mainnet' | 'testnet'>('mainnet');
+    const [insideTma, setInsideTma] = useState(false);
 
     const navigate = useNavigate();
     const { createLedgerWallet, importWallet } = useTonWallet();
@@ -106,7 +107,22 @@ export const SetupWallet: React.FC = () => {
     ];
 
     const telegramContext = getLaunchContext();
-    const insideTma = isInsideTma();
+    useEffect(() => {
+        let cancelled = false;
+
+        (async () => {
+            try {
+                const isTma = await isInsideTma();
+                if (!cancelled) setInsideTma(isTma);
+            } catch {
+                if (!cancelled) setInsideTma(false);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const headerAction = hasWallet ? (
         <Button data-testid="go-to-dashboard" onClick={() => navigate('/wallet')} size="sm" variant="secondary">

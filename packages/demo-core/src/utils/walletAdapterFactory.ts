@@ -168,7 +168,7 @@ export async function createWalletAdapter(params: CreateWalletAdapterParams): Pr
         }
         case 'telegram': {
             const context = telegramContext ?? telegramEnv?.getLaunchContext() ?? undefined;
-            if (!context && telegramEnv && telegramEnv.isInsideTma && telegramEnv.isInsideTma()) {
+            if (!context && telegramEnv && telegramEnv.isInsideTma && (await telegramEnv.isInsideTma())) {
                 // Inside TMA but no parsable context - still allow adapter creation for now.
                 log.warn('Telegram wallet: inside TMA but launch context is missing');
             }

@@ -6,7 +6,7 @@
  *
  */
 
-import { invokeCustomMethod, retrieveLaunchParams } from '@tma.js/sdk-react';
+import { invokeCustomMethod, isTMA, retrieveLaunchParams } from '@tma.js/sdk-react';
 import type {
     TelegramLaunchContext,
     TelegramSignPayloadParams,
@@ -30,14 +30,8 @@ function parseQueryString(raw: string): Record<string, unknown> {
     return parsed;
 }
 
-export function isInsideTma(): boolean {
-    try {
-        const params = retrieveLaunchParams();
-        const isMock = (params.tgWebAppStartParam || '').includes('mock_env');
-        return Boolean(params.tgWebAppPlatform) && !isMock;
-    } catch {
-        return false;
-    }
+export async function isInsideTma() {
+    return await isTMA('complete');
 }
 
 export function getInitData(): string | null {
